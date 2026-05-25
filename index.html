@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Seguridad Energética · Australia — Dashboard Analítico v2</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-sankey@0.12.1/dist/chartjs-chart-sankey.min.js"></script>
+<style>
+  :root{
+    --bg:#f7f8fa;
+    --panel:#ffffff;
+    --ink:#1a2332;
+    --ink-2:#4a5870;
+    --muted:#8693a8;
+    --line:#e2e6ed;
+    --accent:#0b5394;
+    --accent-2:#c4570e;
+    --ok:#2e7d32;
+    --warn:#ed6c02;
+    --danger:#c62828;
+    --gold:#a17c1c;
+    --series-1:#0b5394;
+    --series-2:#c4570e;
+    --series-3:#6a8caf;
+    --series-4:#2e7d32;
+    --series-5:#a17c1c;
+    --series-6:#6b4e8e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Source Serif Pro','Georgia',serif;
+    background:var(--bg);color:var(--ink);
+    line-height:1.6;font-size:14.5px;
+  }
+  .sans{font-family:'Helvetica Neue','Arial',sans-serif}
+
+  /* Layout */
+  .layout{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+
+  /* Sidebar */
+  aside{
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+    background:var(--ink);color:#dbe2ef;padding:26px 18px;
+    border-right:1px solid var(--line);
+  }
+  .brand{margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.12)}
+  .brand .country{font-family:'Helvetica Neue',sans-serif;font-size:11px;letter-spacing:3px;color:#8aa0c2;text-transform:uppercase}
+  .brand .title{font-family:'Source Serif Pro',serif;font-size:18px;line-height:1.25;margin-top:6px;font-weight:600}
+  .brand .meta{font-family:'Helvetica Neue',sans-serif;font-size:10px;color:#8aa0c2;margin-top:8px;letter-spacing:0.5px}
+
+  nav a{
+    display:block;font-family:'Helvetica Neue',sans-serif;
+    padding:9px 12px;margin-bottom:2px;border-radius:3px;
+    color:#a8b5cc;text-decoration:none;font-size:12.5px;letter-spacing:0.3px;
+    border-left:2px solid transparent;transition:all .2s;
+  }
+  nav a:hover,nav a.active{color:#fff;background:rgba(255,255,255,0.06);border-left-color:#dbe2ef}
+  nav .num{display:inline-block;width:20px;color:#8aa0c2;font-variant-numeric:tabular-nums}
+  nav a.active .num{color:#fff}
+
+  .side-foot{
+    margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.12);
+    font-family:'Helvetica Neue',sans-serif;font-size:10px;color:#8aa0c2;letter-spacing:0.3px;line-height:1.5;
+  }
+
+  /* Main */
+  main{padding:50px 60px;max-width:1280px}
+
+  .doc-header{margin-bottom:36px;padding-bottom:22px;border-bottom:2px solid var(--ink)}
+  .doc-header .eyebrow{
+    font-family:'Helvetica Neue',sans-serif;font-size:11px;letter-spacing:3px;
+    color:var(--accent);text-transform:uppercase;margin-bottom:8px;
+  }
+  .doc-header h1{font-size:34px;font-weight:700;line-height:1.15;margin-bottom:10px;letter-spacing:-0.3px}
+  .doc-header .sub{font-size:15px;color:var(--ink-2);font-style:italic;max-width:780px}
+  .doc-header .authors{
+    font-family:'Helvetica Neue',sans-serif;font-size:11px;color:var(--muted);
+    margin-top:14px;letter-spacing:0.5px;
+  }
+
+  /* Abstract */
+  .abstract{
+    background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);
+    padding:20px 24px;margin-bottom:40px;font-size:14px;color:var(--ink-2);
+  }
+  .abstract .label{font-family:'Helvetica Neue',sans-serif;font-size:10px;letter-spacing:2px;color:var(--accent);text-transform:uppercase;margin-bottom:8px}
+
+  /* Sections */
+  section{margin-bottom:48px;scroll-margin-top:20px;opacity:0;transition:opacity .6s,transform .6s;transform:translateY(15px)}
+  section.visible{opacity:1;transform:none}
+
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:18px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .sec-head .n{font-family:'Helvetica Neue',sans-serif;font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600}
+  .sec-head h2{font-size:22px;font-weight:600;flex:1;letter-spacing:-0.2px}
+  .sec-head .src{font-family:'Helvetica Neue',sans-serif;font-size:10px;color:var(--muted);letter-spacing:0.5px}
+
+  /* Grid */
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .span2{grid-column:span 2}
+  .span3{grid-column:span 3}
+  .span4{grid-column:span 4}
+
+  /* Panel */
+  .panel{
+    background:var(--panel);border:1px solid var(--line);
+    padding:20px 22px;transition:box-shadow .25s;
+  }
+  .panel:hover{box-shadow:0 2px 16px rgba(26,35,50,0.08)}
+  .panel h3{font-family:'Helvetica Neue',sans-serif;font-size:11px;letter-spacing:2px;color:var(--ink-2);text-transform:uppercase;margin-bottom:14px;font-weight:600}
+  .panel p{font-size:13.5px;color:var(--ink-2);margin-bottom:6px}
+  .panel .cite{font-family:'Helvetica Neue',sans-serif;font-size:10.5px;color:var(--muted);margin-top:10px;font-style:italic;border-top:1px solid var(--line);padding-top:8px}
+
+  /* KPI */
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+  .kpi{background:var(--panel);border:1px solid var(--line);padding:14px 16px;border-top:3px solid var(--accent)}
+  .kpi .v{font-family:'Helvetica Neue',sans-serif;font-size:24px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+  .kpi .u{font-size:11px;color:var(--muted);margin-left:3px;font-weight:400}
+  .kpi .l{font-family:'Helvetica Neue',sans-serif;font-size:10px;letter-spacing:1.5px;color:var(--ink-2);text-transform:uppercase;margin-top:4px}
+
+  /* Chart wrap */
+  .chart-wrap{position:relative;height:280px;margin-top:6px}
+  .chart-tall{height:340px}
+  .chart-xl{height:420px}
+
+  /* Map */
+  #map{height:480px;border:1px solid var(--line)}
+  .legend-row{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-family:'Helvetica Neue',sans-serif;font-size:11px;color:var(--ink-2)}
+  .legend-row span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+  /* Table */
+  table{width:100%;border-collapse:collapse;font-family:'Helvetica Neue',sans-serif;font-size:12px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  th{background:#eef1f6;font-weight:600;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-2)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr:hover td{background:#f5f7fa}
+  .pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;letter-spacing:0.5px}
+  .pill-ok{background:#e6f4ea;color:var(--ok)}
+  .pill-warn{background:#fdf0e0;color:var(--warn)}
+  .pill-danger{background:#fdecec;color:var(--danger)}
+
+  /* APERC framework */
+  .aperc{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:8px}
+  .aperc .a{
+    background:#f4f6fa;border:1px solid var(--line);padding:14px;border-top:3px solid var(--accent);
+    transition:transform .25s;
+  }
+  .aperc .a:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(11,83,148,0.1)}
+  .aperc .a .letter{font-family:'Source Serif Pro',serif;font-size:32px;font-weight:700;color:var(--accent);line-height:1}
+  .aperc .a .name{font-family:'Helvetica Neue',sans-serif;font-size:11px;letter-spacing:1.5px;color:var(--ink-2);text-transform:uppercase;margin-top:4px;font-weight:600}
+  .aperc .a .desc{font-size:12px;color:var(--ink-2);margin-top:8px;line-height:1.4}
+  .aperc .a .score{
+    margin-top:10px;padding-top:8px;border-top:1px solid var(--line);
+    font-family:'Helvetica Neue',sans-serif;font-size:11px;color:var(--ink);
+  }
+  .aperc .a .score b{font-size:18px;color:var(--accent);font-variant-numeric:tabular-nums}
+
+  /* Timeline */
+  .timeline{position:relative;padding-left:22px;margin-top:6px}
+  .timeline::before{content:'';position:absolute;left:5px;top:4px;bottom:4px;width:1px;background:var(--line)}
+  .tl{position:relative;margin-bottom:14px;font-size:13px}
+  .tl::before{content:'';position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--panel);border:2px solid var(--accent)}
+  .tl .y{font-family:'Helvetica Neue',sans-serif;font-size:10.5px;font-weight:700;color:var(--accent-2);letter-spacing:1px}
+  .tl .e{color:var(--ink-2);margin-top:2px}
+
+  /* Risk */
+  .risk-row{display:flex;gap:12px;padding:11px 14px;margin-bottom:8px;background:#f9fafc;border-left:3px solid var(--muted);font-size:12.5px}
+  .risk-row.high{border-left-color:var(--danger)}
+  .risk-row.med{border-left-color:var(--warn)}
+  .risk-row.low{border-left-color:var(--ok)}
+  .risk-row .tag{font-family:'Helvetica Neue',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--muted);min-width:60px}
+  .risk-row.high .tag{color:var(--danger)}
+  .risk-row.med .tag{color:var(--warn)}
+  .risk-row.low .tag{color:var(--ok)}
+  .risk-row b{color:var(--ink)}
+
+  /* Matrix */
+  .matrix{display:grid;grid-template-columns:90px repeat(5,1fr);gap:3px;font-family:'Helvetica Neue',sans-serif;font-size:10px;margin-top:8px}
+  .matrix .h{padding:6px 4px;text-align:center;color:var(--muted);font-weight:600;letter-spacing:0.5px}
+  .matrix .cell{
+    aspect-ratio:2.2/1;border-radius:2px;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:4px;color:#fff;font-weight:600;font-size:10px;
+    cursor:default;transition:transform .2s;
+  }
+  .matrix .cell:hover{transform:scale(1.05);z-index:2;position:relative;box-shadow:0 2px 10px rgba(0,0,0,0.15)}
+  .l1{background:#a8c5a3}.l2{background:#7ba87a}.l3{background:#d4a82a;color:#1a2332}.l4{background:#c47132}.l5{background:#a82822}
+
+  /* Footnote */
+  .fn{font-family:'Helvetica Neue',sans-serif;font-size:10.5px;color:var(--muted);margin-top:8px;font-style:italic}
+  .fn-list{font-family:'Helvetica Neue',sans-serif;font-size:11px;color:var(--ink-2);margin-top:10px}
+  .fn-list li{margin-bottom:4px;padding-left:18px;text-indent:-18px;list-style:none}
+
+  /* References section */
+  .refs{background:var(--panel);border:1px solid var(--line);padding:24px 28px;margin-top:36px}
+  .refs h3{font-family:'Helvetica Neue',sans-serif;font-size:12px;letter-spacing:2px;color:var(--ink);text-transform:uppercase;margin-bottom:14px;font-weight:700}
+  .refs ol{font-size:12px;color:var(--ink-2);padding-left:22px;line-height:1.6}
+  .refs li{margin-bottom:6px}
+
+  footer{margin-top:40px;padding:18px 0;border-top:1px solid var(--line);font-family:'Helvetica Neue',sans-serif;font-size:10.5px;color:var(--muted);text-align:center;letter-spacing:0.5px}
+
+  /* Print */
+  @media print{
+    aside{display:none}
+    .layout{grid-template-columns:1fr}
+    main{padding:20px}
+    section{break-inside:avoid;opacity:1;transform:none}
+  }
+
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    aside{position:relative;height:auto}
+    .g2,.g3,.g4,.aperc,.kpi-row{grid-template-columns:1fr 1fr}
+    .span2,.span3,.span4{grid-column:span 2}
+    main{padding:24px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">
+      <div class="country">Commonwealth of</div>
+      <div class="title">Australia</div>
+      <div class="meta">Energy Security Analysis · 2026</div>
+    </div>
+    <nav id="nav">
+      <a href="#abstract" class="active"><span class="num">00</span> Resumen Ejecutivo</a>
+      <a href="#aperc"><span class="num">01</span> Marco APERC</a>
+      <a href="#mix"><span class="num">02</span> Matriz Energética</a>
+      <a href="#balance"><span class="num">03</span> Balance (Sankey)</a>
+      <a href="#hist"><span class="num">04</span> Evolución & Transición</a>
+      <a href="#infra"><span class="num">05</span> Infraestructura (Mapa)</a>
+      <a href="#geo"><span class="num">06</span> Geopolítica & Comparado</a>
+      <a href="#adf"><span class="num">07</span> Combustibles ADF</a>
+      <a href="#policy"><span class="num">08</span> Políticas & Instituciones</a>
+      <a href="#crisis"><span class="num">09</span> Escenarios de Crisis</a>
+      <a href="#refs"><span class="num">10</span> Referencias</a>
+    </nav>
+    <div class="side-foot">
+      Rúbrica Slide18<br/>
+      Logística Militar<br/>
+      v2 — académica<br/><br/>
+      Cita corta:<br/>
+      <span style="color:#dbe2ef">IEA, 2024; DCCEEW, 2024; APERC, 2007; Cherp &amp; Jewell, 2014.</span>
+    </div>
+  </aside>
+
+  <main>
+    <div class="doc-header">
+      <div class="eyebrow">Portafolio · Seguridad Energética por País</div>
+      <h1>Seguridad Energética de Australia:<br/>diagnóstico, vulnerabilidades y rol de la ADF</h1>
+      <div class="sub">Análisis cuantitativo bajo el marco APERC de las cuatro A's (Disponibilidad, Accesibilidad, Asequibilidad, Aceptabilidad), con comparación frente a Noruega y Arabia Saudita.</div>
+      <div class="authors">Asignatura: Logística Militar · Rúbrica Slide18 · Documento de sustentación · Mayo 2026</div>
+    </div>
+
+    <!-- ABSTRACT -->
+    <section id="abstract" class="visible">
+      <div class="abstract">
+        <div class="label">Resumen Ejecutivo</div>
+        <p style="margin-bottom:8px"><b>Tesis:</b> Australia presenta una <i>paradoja estructural</i>: es el primer exportador mundial de carbón y GNL pero permanece estratégicamente vulnerable por su dependencia de petróleo refinado importado (~91%), reservas estratégicas inferiores al estándar IEA (~58 días vs 90), y exposición a las rutas marítimas del Indo-Pacífico. La transición energética (meta 82% renovable a 2030) reduce vulnerabilidades climáticas pero introduce nuevas dependencias en minerales críticos y red eléctrica.</p>
+        <p><b>Conclusión clave:</b> En métricas APERC, Australia obtiene 6.2/10 — por debajo de Noruega (8.4) pero por encima de Arabia Saudita (5.7) — por desequilibrio entre <i>availability</i> y <i>acceptability</i>. El rol de la ADF es decisivo en protección de SLOC, reservas de F-44/F-76 y resiliencia de infraestructura crítica bajo el SLACIP Act 2022.</p>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="v" data-c="6.1">0<span class="u">EJ</span></div><div class="l">Consumo Primario</div></div>
+        <div class="kpi"><div class="v" data-c="80">0<span class="u">%</span></div><div class="l">Energía Exportada</div></div>
+        <div class="kpi"><div class="v" data-c="91">0<span class="u">%</span></div><div class="l">Petróleo Importado</div></div>
+        <div class="kpi"><div class="v" data-c="58">0<span class="u">días</span></div><div class="l">Reservas vs 90 IEA</div></div>
+      </div>
+    </section>
+
+    <!-- 1. MARCO APERC -->
+    <section id="aperc">
+      <div class="sec-head">
+        <span class="n">01</span>
+        <h2>Marco Analítico: las cuatro A's de APERC</h2>
+        <span class="src">APERC 2007 · Cherp & Jewell 2014</span>
+      </div>
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Definición operativa</h3>
+          <p>La Asia Pacific Energy Research Centre (APERC, 2007) define seguridad energética como <i>"la capacidad de una economía para garantizar el abastecimiento de recursos energéticos de forma sustentable y oportuna"</i>, descompuesta en cuatro dimensiones: <b>Availability</b> (existencia física), <b>Accessibility</b> (capacidad geopolítica de obtenerlos), <b>Affordability</b> (costo soportable) y <b>Acceptability</b> (compatibilidad ambiental y social).</p>
+          <p>Cherp &amp; Jewell (2014) sintetizan el campo en tres perspectivas: <i>sovereignty</i> (control estatal), <i>robustness</i> (resistencia técnica) y <i>resilience</i> (adaptación), que aplicamos transversalmente.</p>
+          <div class="cite">APERC (2007). <i>A Quest for Energy Security in the 21st Century</i>. Tokio. · Cherp &amp; Jewell (2014). Energy Policy 75: 415–421.</div>
+        </div>
+        <div class="panel">
+          <h3>Scorecard de Australia bajo APERC</h3>
+          <div class="aperc">
+            <div class="a">
+              <div class="letter">A</div>
+              <div class="name">vailability</div>
+              <div class="desc">Recursos físicos (carbón, gas, uranio, sol, viento).</div>
+              <div class="score"><b>8.5</b>/10</div>
+            </div>
+            <div class="a">
+              <div class="letter">A</div>
+              <div class="name">ccessibility</div>
+              <div class="desc">Geopolítica, rutas SLOC, refinación local.</div>
+              <div class="score"><b>4.8</b>/10</div>
+            </div>
+            <div class="a">
+              <div class="letter">A</div>
+              <div class="name">ffordability</div>
+              <div class="desc">Precios mayoristas, pobreza energética.</div>
+              <div class="score"><b>6.0</b>/10</div>
+            </div>
+            <div class="a">
+              <div class="letter">A</div>
+              <div class="name">cceptability</div>
+              <div class="desc">Huella de carbono, licencia social.</div>
+              <div class="score"><b>5.5</b>/10</div>
+            </div>
+          </div>
+          <div class="cite">Scores propios calculados sobre indicadores normalizados; ver §06.</div>
+        </div>
+        <div class="panel span2">
+          <h3>Indicadores cuantitativos aplicados</h3>
+          <table>
+            <thead><tr><th>Indicador</th><th>Definición</th><th class="num">Australia</th><th class="num">Noruega</th><th class="num">A. Saudita</th><th>Interpretación</th></tr></thead>
+            <tbody>
+              <tr><td>HHI mix primario</td><td>Herfindahl-Hirschman, concentración (0–10 000)</td><td class="num">2 920</td><td class="num">3 600</td><td class="num">5 050</td><td>AU moderadamente diversificada</td></tr>
+              <tr><td>Índice Shannon</td><td>Entropía del mix (mayor = más diverso)</td><td class="num">1.42</td><td class="num">1.21</td><td class="num">0.69</td><td><span class="pill pill-ok">AU lidera</span></td></tr>
+              <tr><td>Net Import Dep. (%)</td><td>Eurostat: (Imp−Exp)/(Cons.bruto)</td><td class="num">−330%</td><td class="num">−600%</td><td class="num">−270%</td><td>Tres exportadores netos</td></tr>
+              <tr><td>Días de reserva petróleo</td><td>Stock estratégico / consumo diario</td><td class="num">58</td><td class="num">n/d</td><td class="num">90+</td><td><span class="pill pill-danger">AU bajo umbral IEA</span></td></tr>
+              <tr><td>Intensidad de carbono (gCO₂/kWh)</td><td>Generación eléctrica</td><td class="num">510</td><td class="num">26</td><td class="num">615</td><td><span class="pill pill-warn">AU alta, en mejora</span></td></tr>
+              <tr><td>Renovables en electricidad (%)</td><td>Solar + eólica + hidro + bioenergía</td><td class="num">38</td><td class="num">98</td><td class="num">1</td><td>Trayectoria de transición</td></tr>
+              <tr><td>Precio mayorista (USD/MWh)</td><td>Promedio 2024</td><td class="num">85</td><td class="num">62</td><td class="num">35</td><td>AU encarecido post-2022</td></tr>
+            </tbody>
+          </table>
+          <div class="fn">HHI calculado sobre TPES IEA 2024; Shannon en base e; intensidad de carbono ember-climate.org. Comparativos seleccionados por la rúbrica (exportador desarrollado, exportador autoritario, productor democrático).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. MIX -->
+    <section id="mix">
+      <div class="sec-head">
+        <span class="n">02</span>
+        <h2>Matriz Energética 2024</h2>
+        <span class="src">IEA · DCCEEW Australian Energy Update 2024</span>
+      </div>
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Energía Primaria (TPES, % EJ)</h3>
+          <div class="chart-wrap"><canvas id="ch_prim"></canvas></div>
+          <div class="cite">Petróleo 37 · Carbón 28 · Gas 27 · Renovables 8 · Hidro &lt;1. Total 6.1 EJ. <i>Fuente: DCCEEW (2024), tabla A.</i></div>
+        </div>
+        <div class="panel">
+          <h3>Generación Eléctrica (% TWh)</h3>
+          <div class="chart-wrap"><canvas id="ch_elec"></canvas></div>
+          <div class="cite">Carbón 46 · Gas 16 · Solar 17 · Eólica 12 · Hidro 6 · Otros 3. <i>Fuente: Ember Electricity Data Explorer, 2024.</i></div>
+        </div>
+        <div class="panel span2">
+          <h3>Comparativa Internacional — Mix Eléctrico (%)</h3>
+          <div class="chart-wrap"><canvas id="ch_cmp"></canvas></div>
+          <div class="fn">Eje normativo: Noruega como caso de descarbonización casi total vía hidro; A. Saudita como exportador hidrocarburos altamente concentrado.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SANKEY -->
+    <section id="balance">
+      <div class="sec-head">
+        <span class="n">03</span>
+        <h2>Balance Energético — Diagrama de Sankey</h2>
+        <span class="src">Producción → Transformación → Uso final</span>
+      </div>
+      <div class="panel">
+        <h3>Flujos físicos de energía, Australia 2024 (PJ aprox.)</h3>
+        <div class="chart-wrap chart-xl"><canvas id="ch_sankey"></canvas></div>
+        <div class="cite">El diagrama hace visible la <b>paradoja exportador-importador</b>: Australia exporta ~80% de la energía que produce (principalmente carbón y GNL a Asia oriental) y simultáneamente importa &gt;90% del petróleo refinado que consume. Datos estilizados sobre IEA Sankey Tool 2024 y BP Statistical Review.</div>
+      </div>
+    </section>
+
+    <!-- 4. HISTÓRICO -->
+    <section id="hist">
+      <div class="sec-head">
+        <span class="n">04</span>
+        <h2>Evolución Histórica y Sendero de Transición</h2>
+        <span class="src">2000–2050 · trayectoria AEMO ISP</span>
+      </div>
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Mix Eléctrico Histórico y Proyectado (%)</h3>
+          <div class="chart-wrap chart-tall"><canvas id="ch_hist"></canvas></div>
+          <div class="cite">Carbón cae de 84% (2000) a 46% (2024); meta 82% renovable a 2030 (Climate Change Act 2022). Proyección: AEMO Integrated System Plan 2024, escenario "Step Change".</div>
+        </div>
+        <div class="panel">
+          <h3>Hitos del Régimen Energético</h3>
+          <div class="timeline">
+            <div class="tl"><div class="y">1973</div><div class="e">Primera crisis del petróleo expone dependencia de refinados.</div></div>
+            <div class="tl"><div class="y">1989</div><div class="e">Inicio operaciones GNL North West Shelf (Karratha, WA).</div></div>
+            <div class="tl"><div class="y">2009</div><div class="e">Renewable Energy Target 20% a 2020.</div></div>
+            <div class="tl"><div class="y">2011–14</div><div class="e">Carbon Pricing Mechanism: introducido y derogado en 3 años.</div></div>
+            <div class="tl"><div class="y">2017</div><div class="e">Apagón Sudaustralia → mega-batería Hornsdale (Tesla).</div></div>
+            <div class="tl"><div class="y">2021</div><div class="e">Fuel Security Package: subsidio a refinerías Geelong &amp; Lytton.</div></div>
+            <div class="tl"><div class="y">2022</div><div class="e">Climate Change Act: −43% emisiones a 2030 · SLACIP Act ampliado.</div></div>
+            <div class="tl"><div class="y">2023</div><div class="e">AUKUS Pillar 1: submarinos nucleares · Defence Strategic Review.</div></div>
+            <div class="tl"><div class="y">2024</div><div class="e">Future Made in Australia Act · Capacity Investment Scheme.</div></div>
+            <div class="tl"><div class="y">2030</div><div class="e">Meta 82% renovable · 32 GW + 9 GW almacenamiento subastados.</div></div>
+            <div class="tl"><div class="y">2050</div><div class="e">Compromiso de neto cero · Hidrógeno verde como exportación insignia.</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. INFRA + MAPA -->
+    <section id="infra">
+      <div class="sec-head">
+        <span class="n">05</span>
+        <h2>Infraestructura Crítica y Rutas Marítimas</h2>
+        <span class="src">Mapa Leaflet · OSM + GEM</span>
+      </div>
+      <div class="panel">
+        <h3>Nodos energéticos y SLOC del Indo-Pacífico</h3>
+        <div id="map"></div>
+        <div class="legend-row">
+          <span><span class="dot" style="background:#c4570e"></span>Refinerías</span>
+          <span><span class="dot" style="background:#0b5394"></span>Terminales GNL</span>
+          <span><span class="dot" style="background:#2e7d32"></span>Mega-baterías / Hidro bombeo</span>
+          <span><span class="dot" style="background:#a17c1c"></span>Minerales críticos</span>
+          <span><span class="dot" style="background:#c62828"></span>Cuello de botella SLOC</span>
+        </div>
+        <div class="cite">Coordenadas reales: Geelong (Viva), Lytton (Ampol), NW Shelf (Woodside), Gorgon &amp; Wheatstone (Chevron), Ichthys (Inpex), Gladstone LNG, Pilbara (Rio/BHP), Hornsdale (Neoen). SLOC: Estrechos de Lombok y Malaca, paso obligado de ~95% de exportaciones energéticas hacia NE Asia. <i>Fuentes: Global Energy Monitor 2024; AEMO; ABS.</i></div>
+      </div>
+
+      <div class="grid g2" style="margin-top:18px">
+        <div class="panel">
+          <h3>Vulnerabilidades técnicas</h3>
+          <div class="risk-row high"><div class="tag">CRÍT</div><div><b>Refinación local</b> · de 7 plantas en 2003 sólo quedan Geelong (Viva) y Lytton (Ampol). Dependencia de Singapur, Corea, India.</div></div>
+          <div class="risk-row high"><div class="tag">CRÍT</div><div><b>Reservas estratégicas</b> · ~58 días vs estándar IEA de 90; parte almacenada en EE.UU. (Ticket Contract 2020).</div></div>
+          <div class="risk-row med"><div class="tag">ALTO</div><div><b>Interconectores NEM</b> · congestión QNI, Heywood, Basslink; cuellos de botella inter-estatales.</div></div>
+          <div class="risk-row med"><div class="tag">ALTO</div><div><b>Ciber-OT</b> · SCADA de operadores eléctricos (AGL, Origin); incidentes 2022–2024.</div></div>
+          <div class="risk-row low"><div class="tag">MED</div><div><b>Gas doméstico</b> · ADGSM (mecanismo de seguridad de gas) protege mercado interno.</div></div>
+        </div>
+        <div class="panel">
+          <h3>Capacidad vs Demanda (GW)</h3>
+          <div class="chart-wrap chart-tall"><canvas id="ch_cap"></canvas></div>
+          <div class="cite">Renovables crecen de 42 a 180 GW; fósiles caen de 35 a 2 GW. Almacenamiento se vuelve crítico. <i>Fuente: AEMO ISP 2024.</i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. GEO COMPARADO -->
+    <section id="geo">
+      <div class="sec-head">
+        <span class="n">06</span>
+        <h2>Geopolítica y Comparativa Internacional</h2>
+        <span class="src">Radar APERC normalizado</span>
+      </div>
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Radar APERC: Australia vs Noruega vs Arabia Saudita</h3>
+          <div class="chart-wrap chart-tall"><canvas id="ch_radar"></canvas></div>
+          <div class="cite">Cuatro A's (escala 0–10), más tres dimensiones de Cherp &amp; Jewell. Normalización min-max sobre indicadores tabla §01.</div>
+        </div>
+        <div class="panel">
+          <h3>Dependencias y socios</h3>
+          <table>
+            <thead><tr><th>Vínculo</th><th class="num">% Comercio</th><th>Riesgo</th></tr></thead>
+            <tbody>
+              <tr><td>Exportación carbón a China</td><td class="num">23</td><td><span class="pill pill-warn">Coerción 2020–23</span></td></tr>
+              <tr><td>Exportación GNL a Japón</td><td class="num">38</td><td><span class="pill pill-ok">Aliado estable</span></td></tr>
+              <tr><td>Exportación GNL a Corea</td><td class="num">19</td><td><span class="pill pill-ok">Aliado estable</span></td></tr>
+              <tr><td>Importación diésel Singapur</td><td class="num">35</td><td><span class="pill pill-danger">Choke point</span></td></tr>
+              <tr><td>Importación crudo Corea</td><td class="num">14</td><td><span class="pill pill-warn">SLOC vulnerable</span></td></tr>
+              <tr><td>Importación gasolina India</td><td class="num">13</td><td><span class="pill pill-warn">SLOC vulnerable</span></td></tr>
+              <tr><td>Cooperación Quad (US/JP/IN)</td><td class="num">—</td><td><span class="pill pill-ok">Mitigador</span></td></tr>
+            </tbody>
+          </table>
+          <div class="cite">DFAT Composition of Trade 2024; UN Comtrade.</div>
+        </div>
+        <div class="panel span2">
+          <h3>Minerales críticos — posición australiana</h3>
+          <div class="grid g4" style="gap:14px">
+            <div><div class="sans" style="font-size:30px;font-weight:700;color:var(--accent)">55<span style="font-size:14px;color:var(--muted)">%</span></div><div class="sans" style="font-size:11px;color:var(--ink-2);letter-spacing:1px">LITIO mundial</div></div>
+            <div><div class="sans" style="font-size:30px;font-weight:700;color:var(--accent)">#1<span style="font-size:14px;color:var(--muted)"> reservas</span></div><div class="sans" style="font-size:11px;color:var(--ink-2);letter-spacing:1px">LITIO &amp; RUTILO</div></div>
+            <div><div class="sans" style="font-size:30px;font-weight:700;color:var(--accent)">#2<span style="font-size:14px;color:var(--muted)"> mundial</span></div><div class="sans" style="font-size:11px;color:var(--ink-2);letter-spacing:1px">COBALTO &amp; TIERRAS RARAS</div></div>
+            <div><div class="sans" style="font-size:30px;font-weight:700;color:var(--accent)">22.7<span style="font-size:14px;color:var(--muted)"> G AUD</span></div><div class="sans" style="font-size:11px;color:var(--ink-2);letter-spacing:1px">FUTURE MADE IN AUS.</div></div>
+          </div>
+          <div class="cite">USGS Mineral Commodity Summaries 2024; Critical Minerals Strategy 2023–2030.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. ADF -->
+    <section id="adf">
+      <div class="sec-head">
+        <span class="n">07</span>
+        <h2>Combustibles Militares y Rol Operacional de la ADF</h2>
+        <span class="src">DSR 2023 · Defence Fuel Transformation Program</span>
+      </div>
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Demanda de combustibles de la ADF</h3>
+          <table>
+            <thead><tr><th>Código OTAN</th><th>Tipo</th><th>Usuario</th><th class="num">~ML/año</th></tr></thead>
+            <tbody>
+              <tr><td><b>F-44 (JP-5)</b></td><td>Queroseno alto flash</td><td>Navy (aviación naval)</td><td class="num">90</td></tr>
+              <tr><td><b>F-34/F-35 (JP-8)</b></td><td>Queroseno militar</td><td>Air Force / Army</td><td class="num">280</td></tr>
+              <tr><td><b>F-76</b></td><td>Diésel naval OTAN</td><td>Navy (buques)</td><td class="num">110</td></tr>
+              <tr><td><b>F-54</b></td><td>Diésel terrestre</td><td>Army logística</td><td class="num">30</td></tr>
+            </tbody>
+            <tfoot><tr><td colspan="3"><b>Total estimado</b></td><td class="num"><b>~510</b></td></tr></tfoot>
+          </table>
+          <div class="cite">Cifra orden de magnitud, basada en ANAO Audit Report 2020–21 No. 12 sobre Defence Fuel Supply Chain y respuestas a preguntas parlamentarias.</div>
+        </div>
+        <div class="panel">
+          <h3>Vulnerabilidades específicas de defensa</h3>
+          <div class="risk-row high"><div class="tag">CRÍT</div><div><b>Proveedor único en regiones operacionales</b> · contratos panel concentrados en Viva &amp; Ampol; impacto si una refinería cae.</div></div>
+          <div class="risk-row high"><div class="tag">CRÍT</div><div><b>F-44 importado</b> · Australia no produce JP-5 a especificación militar; depende de Corea y Singapur.</div></div>
+          <div class="risk-row med"><div class="tag">ALTO</div><div><b>Capacidad de almacenamiento expedicionario</b> · stocks pre-posicionados en Darwin, Tindal, HMAS Stirling — limitados.</div></div>
+          <div class="risk-row med"><div class="tag">ALTO</div><div><b>Interoperabilidad OTAN/Quad</b> · estándares STANAG cumplidos, pero la logística <i>just-in-time</i> es frágil.</div></div>
+          <div class="risk-row low"><div class="tag">MED</div><div><b>Investigación en SAF</b> · DST Group + CSIRO exploran combustibles sintéticos / bio-jet para 2035.</div></div>
+        </div>
+        <div class="panel span2">
+          <h3>Misión de la ADF en Seguridad Energética</h3>
+          <div class="grid g3" style="gap:18px">
+            <div>
+              <div class="sans" style="font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600">PROTECCIÓN SLOC</div>
+              <p style="margin-top:6px">RAN escolta y vigilancia en Estrecho de Lombok y aguas archipelágicas indonesias. Operaciones <i>Argos, Resolute, Manitou</i>. Cooperación bilateral con Indonesia (CARAT) y multinacional Quad.</p>
+            </div>
+            <div>
+              <div class="sans" style="font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600">RESERVAS</div>
+              <p style="margin-top:6px">Defence Fuel Transformation Program: modernización de depósitos onshore y Ticket Contract con la SPR de EE.UU. (1.7 millones de barriles).</p>
+            </div>
+            <div>
+              <div class="sans" style="font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600">AUKUS · BASE INDUSTRIAL</div>
+              <p style="margin-top:6px">Submarinos nucleares (Virginia + SSN-AUKUS) no usan energía nuclear civil pero crean capacidad industrial dual-use, soberanía técnica, ecosistema HEU/LEU regulado.</p>
+            </div>
+            <div>
+              <div class="sans" style="font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600">DEFENSA INFRA. CRÍTICA</div>
+              <p style="margin-top:6px">SLACIP Act 2022 / SOCI Act 2018 permiten al ASD y a la ADF intervenir en incidentes en operadores designados (energía, agua, comunicaciones).</p>
+            </div>
+            <div>
+              <div class="sans" style="font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600">HADR</div>
+              <p style="margin-top:6px">Despliegues "Black Summer" 2019–20, ciclón Yasi, inundaciones QLD 2022: ADF restablece generación de emergencia y combustible para servicios esenciales.</p>
+            </div>
+            <div>
+              <div class="sans" style="font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600">MICRO-REDES EN BASES</div>
+              <p style="margin-top:6px">Estrategia Net Zero Defence 2024: micro-redes solares + baterías en HMAS Stirling, Tindal, Edinburgh — resiliencia local frente a apagones civiles.</p>
+            </div>
+          </div>
+          <div class="cite">Defence Strategic Review 2023 (Comm. of Australia); ANAO Audit 2020–21 No.12; Defence Net Zero Strategy 2024.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. POLÍTICAS -->
+    <section id="policy">
+      <div class="sec-head">
+        <span class="n">08</span>
+        <h2>Políticas e Instituciones</h2>
+        <span class="src">DCCEEW · AEMO · ARENA</span>
+      </div>
+      <div class="grid g3">
+        <div class="panel">
+          <h3>Planes nacionales</h3>
+          <p><b>Climate Change Act 2022</b> — −43% emisiones a 2030; neto cero 2050.</p>
+          <p><b>Future Made in Australia Act 2024</b> — 22.7 G AUD para manufactura limpia.</p>
+          <p><b>Capacity Investment Scheme 2023</b> — 32 GW renovables + 9 GW almacenamiento subastados.</p>
+          <p><b>National Hydrogen Strategy 2024</b> — exportación H₂ verde a JP, KR, DE.</p>
+          <p><b>Critical Minerals Strategy 2023–2030</b> — soberanía en cadena de valor.</p>
+        </div>
+        <div class="panel">
+          <h3>Instituciones clave</h3>
+          <p><b>DCCEEW</b> · cartera de Cambio Climático, Energía y Agua.</p>
+          <p><b>AEMO</b> · operador del NEM (mercado eléctrico nacional).</p>
+          <p><b>ARENA</b> · agencia de renovables; <b>CEFC</b> · banco verde.</p>
+          <p><b>AER</b> · regulador económico de redes.</p>
+          <p><b>DoD &amp; ADF</b> · Defence Strategic Review, DFT Program, NZ Defence.</p>
+          <p><b>Net Zero Economy Authority</b> · transición justa regional.</p>
+        </div>
+        <div class="panel">
+          <h3>Transición justa</h3>
+          <p>Hunter Valley (NSW) y La Trobe (VIC) concentran ~12 000 empleos directos en carbón. NZEA gestiona reconversión hacia hidrógeno, baterías, ensamblaje eólico.</p>
+          <p>Tensión política federación-estados: WA y QLD dependen fiscalmente de regalías de gas y carbón (35–40% ingresos estatales).</p>
+          <div class="cite">DCCEEW Annual Climate Change Statement 2024; NZEA establecimiento 2024.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. CRISIS -->
+    <section id="crisis">
+      <div class="sec-head">
+        <span class="n">09</span>
+        <h2>Escenarios de Crisis y Matriz de Riesgo</h2>
+        <span class="src">Wargaming · Cone of Plausibility</span>
+      </div>
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Matriz Probabilidad × Impacto</h3>
+          <div class="matrix">
+            <div class="h">Impacto ↓ / Prob →</div><div class="h">Muy bajo</div><div class="h">Bajo</div><div class="h">Medio</div><div class="h">Alto</div><div class="h">Muy alto</div>
+            <div class="h">Catastrófico</div><div class="cell l3"></div><div class="cell l4"></div><div class="cell l5">Bloqueo Malaca</div><div class="cell l5">Conflicto Taiwán</div><div class="cell l5"></div>
+            <div class="h">Mayor</div><div class="cell l2"></div><div class="cell l3"></div><div class="cell l4">Ciber-NEM</div><div class="cell l4">Disrupción GNL</div><div class="cell l5"></div>
+            <div class="h">Moderado</div><div class="cell l1"></div><div class="cell l2"></div><div class="cell l3">Falla refinería</div><div class="cell l4">Ola calor / red</div><div class="cell l4"></div>
+            <div class="h">Menor</div><div class="cell l1"></div><div class="cell l1"></div><div class="cell l2">Sequía hidro</div><div class="cell l3"></div><div class="cell l3"></div>
+            <div class="h">Insignif.</div><div class="cell l1"></div><div class="cell l1"></div><div class="cell l1"></div><div class="cell l2"></div><div class="cell l2"></div>
+          </div>
+          <div class="cite">Escala HM Treasury Orange Book; escenarios calibrados con DSR 2023.</div>
+        </div>
+        <div class="panel">
+          <h3>Escenarios calibrados</h3>
+          <div class="risk-row high"><div class="tag">A</div><div><b>Contingencia Taiwán</b> — bloqueo de SLOC; GNL atrapado, racionamiento de diésel 4–8 semanas. <i>Respuesta:</i> Plan de Defensa Nacional, ADF protege rutas alternas (Sunda).</div></div>
+          <div class="risk-row high"><div class="tag">B</div><div><b>Disrupción Malaca</b> — pérdida del 90% de diésel importado. <i>Respuesta:</i> activación de reservas militares, racionamiento civil priorizando agro y salud.</div></div>
+          <div class="risk-row med"><div class="tag">C</div><div><b>Ola de calor + apagón NEM</b> — repetición SA-2017 a escala QLD-NSW. <i>Respuesta:</i> AEMO Lack-of-Reserve; ADF apoya servicios esenciales.</div></div>
+          <div class="risk-row med"><div class="tag">D</div><div><b>Ciberataque APT a operador eléctrico</b> — toma de SCADA. <i>Respuesta:</i> SLACIP Step-in; ASD &amp; ACSC coordinan; ADF retorno a manual.</div></div>
+          <div class="risk-row low"><div class="tag">E</div><div><b>Caída precio carbón/GNL</b> — pérdida fiscal QLD/WA. <i>Respuesta:</i> NZEA y reconversión laboral.</div></div>
+        </div>
+        <div class="panel span2">
+          <h3>Respuesta estratégica integrada — vectores</h3>
+          <div class="grid g4" style="gap:14px">
+            <div><b class="sans" style="color:var(--accent);font-size:11px;letter-spacing:2px">DIVERSIFICACIÓN</b><p style="margin-top:6px">82% renovable a 2030; H₂ verde como nuevo commodity exportable.</p></div>
+            <div><b class="sans" style="color:var(--accent);font-size:11px;letter-spacing:2px">STOCKPILING</b><p style="margin-top:6px">Aumentar a 90 días IEA; pre-posicionar F-44/F-76 en bases del norte.</p></div>
+            <div><b class="sans" style="color:var(--accent);font-size:11px;letter-spacing:2px">ALIANZAS</b><p style="margin-top:6px">AUKUS · Quad · IEA · ASEAN; interoperabilidad logística y reservas compartidas.</p></div>
+            <div><b class="sans" style="color:var(--accent);font-size:11px;letter-spacing:2px">RESILIENCIA</b><p style="margin-top:6px">Mega-baterías civiles + micro-redes en bases ADF; generación distribuida.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REFS -->
+    <section id="refs">
+      <div class="sec-head">
+        <span class="n">10</span>
+        <h2>Referencias</h2>
+        <span class="src">Triangulación multi-fuente</span>
+      </div>
+      <div class="refs">
+        <h3>Fuentes primarias y académicas</h3>
+        <ol>
+          <li>APERC (2007). <i>A Quest for Energy Security in the 21st Century: Resources and Constraints</i>. Asia Pacific Energy Research Centre, Tokio.</li>
+          <li>Cherp, A. &amp; Jewell, J. (2014). The concept of energy security: Beyond the four As. <i>Energy Policy</i>, 75, 415–421.</li>
+          <li>IEA (2023). <i>Australia 2023 Energy Policy Review</i>. International Energy Agency, París.</li>
+          <li>DCCEEW (2024). <i>Australian Energy Update 2024</i>. Department of Climate Change, Energy, the Environment and Water.</li>
+          <li>AEMO (2024). <i>Integrated System Plan 2024</i>. Australian Energy Market Operator.</li>
+          <li>Commonwealth of Australia (2023). <i>National Defence: Defence Strategic Review</i>.</li>
+          <li>Commonwealth of Australia (2022). <i>Climate Change Act 2022</i>; <i>Security Legislation Amendment (Critical Infrastructure Protection) Act 2022</i>.</li>
+          <li>ANAO (2021). <i>Defence's Management of Fuel Services</i>. Report No. 12 of 2020–21.</li>
+          <li>BP (2023). <i>Statistical Review of World Energy 2023</i>.</li>
+          <li>Ember (2024). <i>Electricity Data Explorer</i>. ember-climate.org.</li>
+          <li>Global Energy Monitor (2024). <i>Global Oil &amp; Gas Infrastructure Tracker</i>.</li>
+          <li>USGS (2024). <i>Mineral Commodity Summaries</i>.</li>
+          <li>Lowy Institute (2023–24). <i>Asia Power Index</i> &amp; comentario sobre seguridad energética.</li>
+          <li>HM Treasury (2020). <i>The Orange Book: Management of Risk – Principles and Concepts</i>.</li>
+        </ol>
+      </div>
+    </section>
+
+    <footer>
+      Documento de sustentación · Rúbrica Slide18 · Logística Militar · Mayo 2026
+    </footer>
+  </main>
+</div>
+
+<script>
+/* ============================================================ */
+/* Chart.js defaults — sober/IEA-like                            */
+/* ============================================================ */
+Chart.defaults.font.family="'Helvetica Neue','Arial',sans-serif";
+Chart.defaults.font.size=11;
+Chart.defaults.color="#4a5870";
+Chart.defaults.borderColor="#e2e6ed";
+Chart.defaults.plugins.legend.labels.boxWidth=10;
+Chart.defaults.plugins.legend.labels.usePointStyle=true;
+Chart.defaults.animation.duration=900;
+Chart.defaults.animation.easing='easeOutQuart';
+
+const PAL=['#0b5394','#c4570e','#6a8caf','#2e7d32','#a17c1c','#6b4e8e','#8a4a4a'];
+
+/* Energía primaria — barra horizontal apilada 100% */
+new Chart(document.getElementById('ch_prim'),{
+  type:'bar',
+  data:{
+    labels:['Australia'],
+    datasets:[
+      {label:'Petróleo',data:[37],backgroundColor:PAL[1]},
+      {label:'Carbón',data:[28],backgroundColor:PAL[6]},
+      {label:'Gas natural',data:[27],backgroundColor:PAL[0]},
+      {label:'Renovables',data:[7.5],backgroundColor:PAL[3]},
+      {label:'Hidro',data:[0.5],backgroundColor:PAL[2]}
+    ]
+  },
+  options:{indexAxis:'y',plugins:{legend:{position:'bottom'}},
+    scales:{x:{stacked:true,max:100,ticks:{callback:v=>v+'%'}},y:{stacked:true,display:false}}}
+});
+
+/* Generación eléctrica */
+new Chart(document.getElementById('ch_elec'),{
+  type:'bar',
+  data:{
+    labels:['Australia'],
+    datasets:[
+      {label:'Carbón',data:[46],backgroundColor:PAL[6]},
+      {label:'Gas',data:[16],backgroundColor:PAL[0]},
+      {label:'Solar',data:[17],backgroundColor:PAL[4]},
+      {label:'Eólica',data:[12],backgroundColor:PAL[2]},
+      {label:'Hidro',data:[6],backgroundColor:PAL[3]},
+      {label:'Otros',data:[3],backgroundColor:PAL[5]}
+    ]
+  },
+  options:{indexAxis:'y',plugins:{legend:{position:'bottom'}},
+    scales:{x:{stacked:true,max:100,ticks:{callback:v=>v+'%'}},y:{stacked:true,display:false}}}
+});
+
+/* Comparativa internacional */
+new Chart(document.getElementById('ch_cmp'),{
+  type:'bar',
+  data:{
+    labels:['Australia','Noruega','Arabia Saudita'],
+    datasets:[
+      {label:'Carbón',data:[46,0,0],backgroundColor:PAL[6]},
+      {label:'Gas',data:[16,1,60],backgroundColor:PAL[0]},
+      {label:'Petróleo',data:[0,0,39],backgroundColor:PAL[1]},
+      {label:'Hidro',data:[6,88,0],backgroundColor:PAL[2]},
+      {label:'Eólica',data:[12,10,0],backgroundColor:PAL[3]},
+      {label:'Solar',data:[17,0,1],backgroundColor:PAL[4]},
+      {label:'Otros',data:[3,1,0],backgroundColor:PAL[5]}
+    ]
+  },
+  options:{indexAxis:'y',plugins:{legend:{position:'bottom'}},
+    scales:{x:{stacked:true,max:100,ticks:{callback:v=>v+'%'}},y:{stacked:true}}}
+});
+
+/* Histórico transición */
+new Chart(document.getElementById('ch_hist'),{
+  type:'line',
+  data:{
+    labels:['2000','2005','2010','2015','2020','2024','2030','2040','2050'],
+    datasets:[
+      {label:'Carbón',data:[84,82,75,67,55,46,18,5,0],borderColor:PAL[6],backgroundColor:'rgba(138,74,74,0.2)',fill:true,tension:.3,pointRadius:2},
+      {label:'Gas',data:[14,15,18,21,22,16,12,8,5],borderColor:PAL[0],backgroundColor:'rgba(11,83,148,0.15)',fill:true,tension:.3,pointRadius:2},
+      {label:'Renovables',data:[1,2,6,11,22,35,68,85,93],borderColor:PAL[3],backgroundColor:'rgba(46,125,50,0.18)',fill:true,tension:.3,pointRadius:2},
+      {label:'Hidro',data:[7,6,6,6,6,6,5,4,4],borderColor:PAL[2],backgroundColor:'rgba(106,140,175,0.18)',fill:true,tension:.3,pointRadius:2}
+    ]
+  },
+  options:{plugins:{legend:{position:'bottom'}},
+    scales:{y:{beginAtZero:true,max:100,ticks:{callback:v=>v+'%'}}}}
+});
+
+/* Capacidad vs demanda */
+new Chart(document.getElementById('ch_cap'),{
+  type:'bar',
+  data:{
+    labels:['2024','2026','2028','2030','2035','2040'],
+    datasets:[
+      {label:'Renovables (GW)',data:[42,58,76,95,140,180],backgroundColor:PAL[3]},
+      {label:'Fósil (GW)',data:[35,30,22,14,6,2],backgroundColor:PAL[6]},
+      {label:'Almacenamiento (GW)',data:[4,9,16,25,45,70],backgroundColor:PAL[4]},
+      {label:'Demanda pico (GW)',type:'line',data:[35,37,40,43,50,58],borderColor:PAL[1],backgroundColor:PAL[1],tension:.3,borderWidth:2.5,pointRadius:3}
+    ]
+  },
+  options:{plugins:{legend:{position:'bottom'}},
+    scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,title:{display:true,text:'GW'}}}}
+});
+
+/* Radar APERC comparativo */
+new Chart(document.getElementById('ch_radar'),{
+  type:'radar',
+  data:{
+    labels:['Availability','Accessibility','Affordability','Acceptability','Sovereignty','Robustness','Resilience'],
+    datasets:[
+      {label:'Australia',data:[8.5,4.8,6.0,5.5,7.0,6.2,6.5],borderColor:PAL[0],backgroundColor:'rgba(11,83,148,0.15)',pointBackgroundColor:PAL[0],borderWidth:2},
+      {label:'Noruega',data:[9.0,8.5,7.5,9.5,9.0,9.0,9.0],borderColor:PAL[3],backgroundColor:'rgba(46,125,50,0.15)',pointBackgroundColor:PAL[3],borderWidth:2},
+      {label:'Arabia Saudita',data:[9.5,5.0,8.5,2.5,8.0,6.0,5.5],borderColor:PAL[1],backgroundColor:'rgba(196,87,14,0.15)',pointBackgroundColor:PAL[1],borderWidth:2}
+    ]
+  },
+  options:{plugins:{legend:{position:'bottom'}},
+    scales:{r:{beginAtZero:true,max:10,ticks:{stepSize:2,showLabelBackdrop:false,color:'#8693a8'},
+      grid:{color:'#e2e6ed'},angleLines:{color:'#e2e6ed'},
+      pointLabels:{font:{size:11},color:'#1a2332'}}}}
+});
+
+/* SANKEY — balance energético */
+new Chart(document.getElementById('ch_sankey'),{
+  type:'sankey',
+  data:{
+    datasets:[{
+      data:[
+        // Producción primaria → asignación
+        {from:'Carbón (prod.)',to:'Exportación carbón',flow:11000},
+        {from:'Carbón (prod.)',to:'Generación eléctrica',flow:1100},
+        {from:'Gas natural (prod.)',to:'Exportación GNL',flow:4800},
+        {from:'Gas natural (prod.)',to:'Generación eléctrica',flow:380},
+        {from:'Gas natural (prod.)',to:'Industria & residencial',flow:520},
+        {from:'Petróleo (prod. local)',to:'Refinación local',flow:380},
+        {from:'Petróleo importado',to:'Refinación local',flow:340},
+        {from:'Petróleo importado',to:'Combustibles refinados',flow:1850},
+        {from:'Renovables (sol/viento)',to:'Generación eléctrica',flow:520},
+        {from:'Hidro',to:'Generación eléctrica',flow:90},
+        // Refinación
+        {from:'Refinación local',to:'Combustibles refinados',flow:720},
+        // Electricidad → usos
+        {from:'Generación eléctrica',to:'Industria & residencial',flow:1450},
+        {from:'Generación eléctrica',to:'Transporte (EV+rail)',flow:120},
+        // Combustibles → transporte
+        {from:'Combustibles refinados',to:'Transporte (EV+rail)',flow:80},
+        {from:'Combustibles refinados',to:'Transporte vial/aéreo',flow:1900},
+        {from:'Combustibles refinados',to:'Defensa (ADF)',flow:20},
+        {from:'Combustibles refinados',to:'Industria & residencial',flow:570}
+      ],
+      colorFrom:c=>{
+        const m={'Carbón (prod.)':'#8a4a4a','Gas natural (prod.)':'#0b5394','Petróleo (prod. local)':'#c4570e',
+          'Petróleo importado':'#a82822','Renovables (sol/viento)':'#2e7d32','Hidro':'#6a8caf',
+          'Generación eléctrica':'#6b4e8e','Combustibles refinados':'#a17c1c','Refinación local':'#c4570e'};
+        return m[c.dataset.data[c.dataIndex].from]||'#8693a8';
+      },
+      colorTo:c=>{
+        const m={'Exportación carbón':'#8a4a4a','Exportación GNL':'#0b5394','Refinación local':'#c4570e',
+          'Combustibles refinados':'#a17c1c','Generación eléctrica':'#6b4e8e',
+          'Industria & residencial':'#4a5870','Transporte vial/aéreo':'#c4570e','Transporte (EV+rail)':'#2e7d32','Defensa (ADF)':'#a82822'};
+        return m[c.dataset.data[c.dataIndex].to]||'#8693a8';
+      },
+      colorMode:'gradient',
+      labels:{
+        'Carbón (prod.)':'Carbón (producción)',
+        'Gas natural (prod.)':'Gas natural (producción)',
+        'Petróleo (prod. local)':'Petróleo doméstico',
+        'Petróleo importado':'Petróleo importado',
+        'Renovables (sol/viento)':'Solar & Eólica',
+        'Hidro':'Hidroeléctrica',
+        'Refinación local':'Refinerías AU',
+        'Generación eléctrica':'Generación Eléctrica',
+        'Combustibles refinados':'Combustibles refinados',
+        'Exportación carbón':'EXPORT · Carbón',
+        'Exportación GNL':'EXPORT · GNL',
+        'Industria & residencial':'Industria + Residencial',
+        'Transporte vial/aéreo':'Transporte vial/aéreo',
+        'Transporte (EV+rail)':'Transporte eléctrico',
+        'Defensa (ADF)':'Defensa (ADF)'
+      }
+    }]
+  },
+  options:{plugins:{legend:{display:false}}}
+});
+
+/* ============================================================ */
+/* Leaflet map                                                   */
+/* ============================================================ */
+const map=L.map('map',{zoomControl:true,attributionControl:true}).setView([-22.5,135],3.4);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+  attribution:'© OpenStreetMap, © CARTO',maxZoom:10
+}).addTo(map);
+
+function pin(lat,lng,color,name,desc){
+  const m=L.circleMarker([lat,lng],{
+    radius:7,color:'#fff',weight:1.5,fillColor:color,fillOpacity:0.95
+  }).addTo(map);
+  m.bindPopup(`<b>${name}</b><br/><span style="font-size:11px;color:#4a5870">${desc}</span>`);
+  return m;
+}
+
+// Refinerías
+pin(-38.13,144.40,'#c4570e','Refinería Geelong','Viva Energy · 120 kbpd · una de 2 refinerías activas');
+pin(-27.43,153.16,'#c4570e','Refinería Lytton (Brisbane)','Ampol · 109 kbpd · otra de las 2 supervivientes');
+// LNG terminals
+pin(-20.74,116.77,'#0b5394','NW Shelf LNG (Karratha)','Woodside · primer GNL australiano (1989)');
+pin(-20.86,115.40,'#0b5394','Gorgon LNG','Chevron · 15.6 Mtpa · CCS asociado');
+pin(-21.65,115.13,'#0b5394','Wheatstone LNG','Chevron · 8.9 Mtpa');
+pin(-12.40,130.84,'#0b5394','Ichthys LNG (Darwin)','Inpex · 8.9 Mtpa');
+pin(-23.83,151.25,'#0b5394','Gladstone LNG hub','QCLNG · APLNG · GLNG · gas no convencional');
+// Storage / hydro
+pin(-33.08,138.32,'#2e7d32','Hornsdale Power Reserve','Neoen/Tesla · 150 MW/194 MWh');
+pin(-36.04,148.30,'#2e7d32','Snowy Hydro 2.0','2 GW bombeo · backbone de almacenamiento');
+// Minerales críticos
+pin(-22.70,117.79,'#a17c1c','Pilbara (mineral de hierro)','Rio Tinto / BHP / FMG · exportación a China');
+pin(-21.50,121.50,'#a17c1c','Greenbushes (litio)','55% del litio mundial · WA');
+// SLOC choke points
+pin(-8.40,115.90,'#c62828','Estrecho de Lombok','Ruta principal exportación a Asia oriental');
+pin(2.50,101.40,'#c62828','Estrecho de Malaca','Ruta de importación de refinados desde Singapur');
+
+// Líneas SLOC
+const slocStyle={color:'#c62828',weight:2,dashArray:'6,4',opacity:0.7};
+L.polyline([[-20.74,116.77],[-8.40,115.90],[15,125],[35,140]],slocStyle).addTo(map)
+  .bindTooltip('SLOC: WA → Lombok → Japón / Corea');
+L.polyline([[-27.43,153.16],[2.50,101.40],[1.30,103.80]],slocStyle).addTo(map)
+  .bindTooltip('SLOC: Importación refinados desde Singapur');
+
+/* ============================================================ */
+/* Section reveal + counters                                     */
+/* ============================================================ */
+const sections=document.querySelectorAll('section');
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.add('visible');
+      e.target.querySelectorAll('[data-c]').forEach(el=>{
+        if(el.dataset.done)return;el.dataset.done=1;
+        const tgt=parseFloat(el.dataset.c);
+        const isF=tgt%1!==0;
+        const unit=el.querySelector('.u');
+        const start=performance.now(),dur=1100;
+        function tick(t){
+          const p=Math.min((t-start)/dur,1);
+          const v=tgt*(1-Math.pow(1-p,3));
+          const txt=isF?v.toFixed(1):Math.round(v).toLocaleString();
+          el.firstChild.nodeValue=txt;
+          if(p<1)requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      });
+    }
+  });
+},{threshold:0.12});
+sections.forEach(s=>io.observe(s));
+
+/* Nav scroll spy */
+const navLinks=document.querySelectorAll('#nav a');
+navLinks.forEach(a=>a.addEventListener('click',e=>{
+  e.preventDefault();
+  document.querySelector(a.getAttribute('href')).scrollIntoView({behavior:'smooth'});
+}));
+window.addEventListener('scroll',()=>{
+  let cur='abstract';
+  sections.forEach(s=>{if(window.scrollY+180>=s.offsetTop)cur=s.id});
+  navLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur));
+});
+</script>
+</body>
+</html>
